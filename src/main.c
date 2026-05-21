@@ -78,13 +78,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           break;
 
         default:
-          #ifdef DEV_LOG_UNKNOWN_PACKETS
-            printf("Unknown packet: 0x");
-            if (packet_id < 16) printf("0");
-            printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-          #endif
-          discard_all(client_fd, length, false);
-          break;
+          goto unknown_packet;
 
       }
       break;
@@ -106,13 +100,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           return;
 
         default:
-          #ifdef DEV_LOG_UNKNOWN_PACKETS
-            printf("Unknown packet: 0x");
-            if (packet_id < 16) printf("0");
-            printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-          #endif
-          discard_all(client_fd, length, false);
-          break;
+          goto unknown_packet;
 
       }
       break;
@@ -134,13 +122,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           break;
 
         default:
-          #ifdef DEV_LOG_UNKNOWN_PACKETS
-            printf("Unknown packet: 0x");
-            if (packet_id < 16) printf("0");
-            printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-          #endif
-          discard_all(client_fd, length, false);
-          break;
+          goto unknown_packet;
 
       }
       break;
@@ -209,13 +191,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           break;
 
         default:
-          #ifdef DEV_LOG_UNKNOWN_PACKETS
-            printf("Unknown packet: 0x");
-            if (packet_id < 16) printf("0");
-            printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
-          #endif
-          discard_all(client_fd, length, false);
-          break;
+          goto unknown_packet;
       }
       break;
     case STATE_PLAY:
@@ -507,10 +483,10 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           break;
 
         default:
+          unknown_packet:          
           #ifdef DEV_LOG_UNKNOWN_PACKETS
             printf("Unknown packet: 0x");
-            if (packet_id < 16) printf("0");
-            printf("%X, length: %d, state: %d\n\n", packet_id, length, state);
+            printf("%02X, length: %d, state: %d\n\n", packet_id, length, state);
           #endif
           discard_all(client_fd, length, false);
           break;
