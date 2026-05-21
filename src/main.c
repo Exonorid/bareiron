@@ -73,7 +73,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
   switch (state) {
     case STATE_NONE:
       switch (packet_id) {
-        case 0x00:
+        case CS_HANDSHAKE_PACKET_HANDSHAKE:
           cs_handshake(client_fd);
           break;
 
@@ -91,11 +91,11 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
     case STATE_STATUS:
       switch (packet_id) {
 
-        case 0x00:
+        case CS_STATUS_PACKET_STATUS_REQUEST:
           if (sc_statusResponse(client_fd)) break;
           break;
 
-        case 0x01:
+        case CS_STATUS_PACKET_PING:
           // Handle status ping
           // No need for a packet handler, just echo back the long verbatim
           writeByte(client_fd, 9);
@@ -118,7 +118,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
       break;
     case STATE_LOGIN:
       switch (packet_id) {
-        case 0x00:
+        case CS_LOGIN_PACKET_LOGIN_START:
           uint8_t uuid[16];
           char name[16];
           if (cs_loginStart(client_fd, uuid, name)) break;
@@ -128,7 +128,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           }
           sc_loginSuccess(client_fd, uuid, name);
           break;
-        case 0x03:
+        case CS_LOGIN_PACKET_ACK:
           printf("Client Acknowledged Login\n\n");
           setClientState(client_fd, STATE_CONFIGURATION);
           break;
@@ -146,7 +146,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
       break;
     case STATE_CONFIGURATION:
       switch (packet_id) {
-        case 0x00:
+        case CS_CONFIG_PACKET_CLIENT_INFO:
           if (cs_clientInformation(client_fd)) break;
           if (sc_knownPacks(client_fd)) break;
           if (sc_registries(client_fd)) break;
@@ -156,11 +156,11 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           #endif
           break;
 
-        case 0x02:
+        case CS_CONFIG_PACKET_PLUGIN_MESSAGE:
           cs_pluginMessage(client_fd);
           break;
 
-        case 0x03:
+        case CS_CONFIG_PACKET_ACK:
           printf("Client Acknowledged Configuration\n\n");
 
           // Enter client into "play" state
@@ -202,7 +202,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           }
           break;
 
-        case 0x07:
+        case CS_CONFIG_PACKET_FINISH:
           printf("Received Client's Known Packs\n");
           printf("  Finishing configuration\n\n");
           sc_finishConfiguration(client_fd);
@@ -220,46 +220,47 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
       break;
     case STATE_PLAY:
       switch (packet_id) {
-        case 0x08:
+        case CS_PLAY_PACKET_CHAT:
           cs_chat(client_fd);
           break;
 
-        case 0x0B:
+        case CS_PLAY_PACKET_CLIENT_STATUS:
           cs_clientStatus(client_fd);
           break;
 
-        case 0x0C: // Client tick (ignored)
+        case CS_PLAY_PACKET_CLIENT_TICK:
+          // Client tick (ignored)
           break;
 
-        case 0x11:
+        case CS_PLAY_PACKET_CLICK_CONTAINER:
           cs_clickContainer(client_fd);
           break;
 
-        case 0x12:
+        case CS_PLAY_PACKET_CLOSE_CONTAINER:
           cs_closeContainer(client_fd);
           break;
 
-        case 0x1B:
+        case CS_PLAY_PACKET_HEARTBEAT:
           // Serverbound keep-alive (ignored)
           discard_all(client_fd, length, false);
           break;
 
-        case 0x19:
+        case CS_PLAY_PACKET_INTERACT:
           cs_interact(client_fd);
           break;
 
-        case 0x1D:
-        case 0x1E:
-        case 0x1F:
-        case 0x20:
+        case CS_PLAY_PACKET_SET_PLAYER_POS:
+        case CS_PLAY_PACKET_SET_PLAYER_POS_ROT:
+        case CS_PLAY_PACKET_SET_PLAYER_ROT:
+        case CS_PLAY_PACKET_SET_PLAYER_MVMT_FLAGS:
           double x, y, z;
           float yaw, pitch;
           uint8_t on_ground;
 
           // Read player position (and rotation)
-          if (packet_id == 0x1D) cs_setPlayerPosition(client_fd, &x, &y, &z, &on_ground);
-          else if (packet_id == 0x1F) cs_setPlayerRotation (client_fd, &yaw, &pitch, &on_ground);
-          else if (packet_id == 0x20) cs_setPlayerMovementFlags (client_fd, &on_ground);
+          if (packet_id == CS_PLAY_PACKET_SET_PLAYER_POS) cs_setPlayerPosition(client_fd, &x, &y, &z, &on_ground);
+          else if (packet_id == CS_PLAY_PACKET_SET_PLAYER_ROT) cs_setPlayerRotation (client_fd, &yaw, &pitch, &on_ground);
+          else if (packet_id == CS_PLAY_PACKET_SET_PLAYER_MVMT_FLAGS) cs_setPlayerMovementFlags (client_fd, &on_ground);
           else cs_setPlayerPositionAndRotation(client_fd, &x, &y, &z, &yaw, &pitch, &on_ground);
 
           PlayerData *player;
@@ -280,10 +281,10 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           }
 
           // Don't continue if all we got were flags
-          if (packet_id == 0x20) break;
+          if (packet_id == CS_PLAY_PACKET_SET_PLAYER_MVMT_FLAGS) break;
 
           // Update rotation in player data (if applicable)
-          if (packet_id != 0x1D) {
+          if (packet_id != CS_PLAY_PACKET_SET_PLAYER_POS) {
             player->yaw = ((short)(yaw + 540) % 360 - 180) * 127 / 180;
             player->pitch = pitch / 90.0f * 127.0f;
           }
@@ -315,7 +316,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
 
           if (should_broadcast) {
             // If the packet had no rotation data, calculate it from player data
-            if (packet_id == 0x1D) {
+            if (packet_id == CS_PLAY_PACKET_SET_PLAYER_POS) {
               yaw = player->yaw * 180 / 127;
               pitch = player->pitch * 90 / 127;
             }
@@ -324,7 +325,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
               if (player_data[i].client_fd == -1) continue;
               if (player_data[i].flags & 0x20) continue;
               if (player_data[i].client_fd == client_fd) continue;
-              if (packet_id == 0x1F) {
+              if (packet_id == CS_PLAY_PACKET_SET_PLAYER_ROT) {
                 sc_updateEntityRotation(player_data[i].client_fd, client_fd, player->yaw, player->pitch);
               } else {
                 sc_teleportEntity(player_data[i].client_fd, client_fd, x, y, z, yaw, pitch);
@@ -334,7 +335,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           }
 
           // Don't continue if all we got was rotation data
-          if (packet_id == 0x1F) break;
+          if (packet_id == CS_PLAY_PACKET_SET_PLAYER_ROT) break;
 
           // Players send movement packets roughly 20 times per second when
           // moving, and much less frequently when standing still. We can
@@ -473,35 +474,35 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
 
           break;
 
-        case 0x29:
+        case CS_PLAY_PACKET_PLAYER_COMMAND:
           cs_playerCommand(client_fd);
           break;
 
-        case 0x2A:
+        case CS_PLAY_PACKET_PLAYER_INPUT:
           cs_playerInput(client_fd);
           break;
 
-        case 0x2B:
+        case CS_PLAY_PACKET_PLAYER_LOADED:
           cs_playerLoaded(client_fd);
           break;
 
-        case 0x34:
+        case CS_PLAY_PACKET_SET_HELD_ITEM:
           cs_setHeldItem(client_fd);
           break;
       
-        case 0x3C:
+        case CS_PLAY_PACKET_SWING_ARM:
           cs_swingArm(client_fd);
           break;
 
-        case 0x28:
+        case CS_PLAY_PACKET_PLAYER_ACTION:
           cs_playerAction(client_fd);
           break;
 
-        case 0x3F:
+        case CS_PLAY_PACKET_USE_ITEM_ON:
           cs_useItemOn(client_fd);
           break;
 
-        case 0x40:
+        case CS_PLAY_PACKET_USE_ITEM:
           cs_useItem(client_fd);
           break;
 
