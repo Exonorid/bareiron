@@ -195,6 +195,27 @@ typedef struct {
   uint8_t block;
 } BlockChange;
 
+enum PlayerFlagBits {
+  // attack cooldown, uses flagval_8 as the timer
+  PLAYER_FLAG_ATTACK_CD = 0x01,
+  // has not spawned yet
+  PLAYER_FLAG_NOT_SPAWNED = 0x02,
+  // sneaking
+  PLAYER_FLAG_SNEAKING = 0x04,
+  // sprinting
+  PLAYER_FLAG_SPRINTING = 0x08,
+  // eating, makes flagval_16 act as eating timer
+  PLAYER_FLAG_EATING = 0x10,
+  // client loading, uses flagval_16 as fallback timer
+  PLAYER_FLAG_LOADING = 0x20,
+  // movement update cooldown
+  PLAYER_FLAG_MOVEMENT_UPDATE_CD = 0x40,
+  // craft_items lock (for storing pointers)
+  PLAYER_FLAG_CRAFT_ITEMS_LOCK = 0x80,
+};
+
+typedef uint8_t PlayerFlags;
+
 #pragma pack(push, 1)
 
 typedef struct {
@@ -226,15 +247,7 @@ typedef struct {
   // Usage depends on player's flags, see below
   // When no flags are set, acts as cursor item count
   uint8_t flagval_8;
-  // 0x01 - attack cooldown, uses flagval_8 as the timer
-  // 0x02 - has not spawned yet
-  // 0x04 - sneaking
-  // 0x08 - sprinting
-  // 0x10 - eating, makes flagval_16 act as eating timer
-  // 0x20 - client loading, uses flagval_16 as fallback timer
-  // 0x40 - movement update cooldown
-  // 0x80 - craft_items lock (for storing pointers)
-  uint8_t flags;
+  PlayerFlags flags;
 } PlayerData;
 
 typedef struct {

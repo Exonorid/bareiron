@@ -639,7 +639,7 @@ int cs_clickContainer (int client_fd) {
     #endif
     {
       // Prevent accessing crafting-related slots when craft_items is locked
-      if (slot > 40 && player->flags & 0x80) return 1;
+      if (slot > 40 && player->flags & PLAYER_FLAG_CRAFT_ITEMS_LOCK) return 1;
       p_item = &player->inventory_items[slot];
       p_count = &player->inventory_count[slot];
     }
@@ -799,7 +799,7 @@ int cs_swingArm (int client_fd) {
 
     if (other_player->client_fd == -1) continue;
     if (other_player->client_fd == player->client_fd) continue;
-    if (other_player->flags & 0x20) continue;
+    if (other_player->flags & PLAYER_FLAG_LOADING) continue;
 
     sc_entityAnimation(other_player->client_fd, player->client_fd, animation);
   }
@@ -851,7 +851,7 @@ int cs_closeContainer (int client_fd) {
     player->craft_items[i] = 0;
     player->craft_count[i] = 0;
     // Unlock craft_items
-    player->flags &= ~0x80;
+    player->flags &= ~PLAYER_FLAG_CRAFT_ITEMS_LOCK;
   }
 
   givePlayerItem(player, player->flagval_16, player->flagval_8);
@@ -1144,7 +1144,7 @@ int cs_chat (int client_fd) {
     // Forward message to all connected players
     for (int i = 0; i < MAX_PLAYERS; i ++) {
       if (player_data[i].client_fd == -1) continue;
-      if (player_data[i].flags & 0x20) continue;
+      if (player_data[i].flags & PLAYER_FLAG_LOADING) continue;
       sc_systemChat(player_data[i].client_fd, (char *)recv_buffer, message_len + name_len + 3);
     }
 
@@ -1286,8 +1286,8 @@ int cs_playerInput (int client_fd) {
   if (getPlayerData(client_fd, &player)) return 1;
 
   // Set or clear sneaking flag
-  if (flags & 0x20) player->flags |= 0x04;
-  else player->flags &= ~0x04;
+  if (flags & 0x20) player->flags |= PLAYER_FLAG_SNEAKING;
+  else player->flags &= ~PLAYER_FLAG_SNEAKING;
 
   broadcastPlayerMetadata(player);
 
@@ -1305,8 +1305,8 @@ int cs_playerCommand (int client_fd) {
   if (getPlayerData(client_fd, &player)) return 1;
 
   // Handle sprinting
-  if (action == 1) player->flags |= 0x08;
-  else if (action == 2) player->flags &= ~0x08;
+  if (action == 1) player->flags |= PLAYER_FLAG_SPRINTING;
+  else if (action == 2) player->flags &= ~PLAYER_FLAG_SPRINTING;
 
   broadcastPlayerMetadata(player);
 

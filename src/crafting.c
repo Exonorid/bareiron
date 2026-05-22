@@ -9,7 +9,7 @@
 void getCraftingOutput (PlayerData *player, uint8_t *count, uint16_t *item) {
 
   // Exit early if craft_items has been locked
-  if (player->flags & 0x80) {
+  if (player->flags & PLAYER_FLAG_CRAFT_ITEMS_LOCK) {
     *count = 0;
     *item = 0;
     return;

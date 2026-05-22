@@ -159,7 +159,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           for (int i = 0; i < MAX_PLAYERS; i ++) {
             if (player_data[i].client_fd == -1) continue;
             // Note that this will also filter out the joining player
-            if (player_data[i].flags & 0x20) continue;
+            if (player_data[i].flags & PLAYER_FLAG_LOADING) continue;
             sc_playerInfoUpdateAddPlayer(client_fd, player_data[i]);
             sc_spawnEntityPlayer(client_fd, player_data[i]);
           }
@@ -274,8 +274,8 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
             // to just make the tick handler broadcast position updates, but
             // then we lose precision. While position is stored using integers,
             // here the client gives us doubles and floats directly.
-            should_broadcast = !(player->flags & 0x40);
-            if (should_broadcast) player->flags |= 0x40;
+            should_broadcast = !(player->flags & PLAYER_FLAG_MOVEMENT_UPDATE_CD);
+            if (should_broadcast) player->flags |= PLAYER_FLAG_MOVEMENT_UPDATE_CD;
           #endif
 
           #ifdef SCALE_MOVEMENT_UPDATES_TO_PLAYER_COUNT
@@ -299,7 +299,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
             // Send current position data to all connected players
             for (int i = 0; i < MAX_PLAYERS; i ++) {
               if (player_data[i].client_fd == -1) continue;
-              if (player_data[i].flags & 0x20) continue;
+              if (player_data[i].flags & PLAYER_FLAG_LOADING) continue;
               if (player_data[i].client_fd == client_fd) continue;
               if (packet_id == CS_PLAY_PACKET_SET_PLAYER_ROT) {
                 sc_updateEntityRotation(player_data[i].client_fd, client_fd, player->yaw, player->pitch);
@@ -323,7 +323,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
             if (player->hunger > 0) player->hunger--;
             player->saturation = 200;
             sc_setHealth(client_fd, player->health, player->hunger, player->saturation);
-          } else if (player->flags & 0x08) {
+          } else if (player->flags & PLAYER_FLAG_SPRINTING) {
             player->saturation -= 1;
           }
 
