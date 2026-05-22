@@ -361,9 +361,9 @@ void spawnPlayer (PlayerData *player) {
   sc_updateTime(player->client_fd, world_time);
 
   #ifdef ENABLE_PLAYER_FLIGHT
-  if (GAMEMODE != 1 && GAMEMODE != 3) {
+  if (GAMEMODE != GAMEMODE_CREATIVE && GAMEMODE != GAMEMODE_SPECTATOR) {
     // Give the player flight (for testing)
-    sc_playerAbilities(player->client_fd, 0x04);
+    sc_playerAbilities(player->client_fd, SC_PLAYER_ABILITY_ALLOW_FLYING);
   }
   #endif
 
@@ -412,7 +412,7 @@ void broadcastPlayerMetadata (PlayerData *player) {
     },
     {
       6,        // Index (Pose),
-      21,       // Type (Pose),
+      ENTITY_DATA_POSE,       // Type (Pose),
       { pose }, // Value (Standing)
     }
   };
@@ -1130,7 +1130,7 @@ void playPickupAnimation (PlayerData *player, uint16_t item, double x, double y,
   // Write a Set Entity Metadata packet for the item
   // There's no packets.c entry for this, as it's not cheaply generalizable
   writeVarInt(player->client_fd, 12 + sizeVarInt(item));
-  writeByte(player->client_fd, 0x5C);
+  writeByte(player->client_fd, SC_PLAY_PACKET_SET_ENTITY_METADATA);
   writeVarInt(player->client_fd, -1);
 
   // Describe slot data array entry
@@ -1156,7 +1156,7 @@ void playPickupAnimation (PlayerData *player, uint16_t item, double x, double y,
 void handlePlayerAction (PlayerData *player, int action, short x, short y, short z) {
 
   // Re-sync slot when player drops an item
-  if (action == 3 || action == 4) {
+  if (action == PLAYER_ACTION_DROP_STACK || action == PLAYER_ACTION_DROP_ITEM) {
     sc_setContainerSlot(
       player->client_fd, 0,
       serverSlotToClientSlot(0, player->hotbar),
@@ -1167,18 +1167,18 @@ void handlePlayerAction (PlayerData *player, int action, short x, short y, short
   }
 
   // "Finish eating" action, called any time eating stops
-  if (action == 5) {
+  if (action == PLAYER_ACTION_FINISH_EAT) {
     // Reset eating timer and clear eating flag
     player->flagval_16 = 0;
     player->flags &= ~PLAYER_FLAG_EATING;
   }
 
   // Ignore further actions not pertaining to mining blocks
-  if (action != 0 && action != 2) return;
+  if (action != PLAYER_ACTION_START_DIG && action != PLAYER_ACTION_FINISH_DIG) return;
 
   // In creative, only the "start mining" action is sent
   // No additional verification is performed, the block is simply removed
-  if (action == 0 && GAMEMODE == 1) {
+  if (action == PLAYER_ACTION_START_DIG && GAMEMODE == GAMEMODE_CREATIVE) {
     makeBlockChange(x, y, z, 0);
     return;
   }
@@ -1186,7 +1186,7 @@ void handlePlayerAction (PlayerData *player, int action, short x, short y, short
   uint8_t block = getBlockAt(x, y, z);
 
   // If this is a "start mining" packet, the block must be instamine
-  if (action == 0 && !isInstantlyMined(player, block)) return;
+  if (action == PLAYER_ACTION_START_DIG && !isInstantlyMined(player, block)) return;
 
   // Don't continue if the block change failed
   if (makeBlockChange(x, y, z, 0)) return;
@@ -1390,7 +1390,7 @@ void spawnMob (uint8_t type, short x, uint8_t y, short z, uint8_t health) {
 
   for (int i = 0; i < MAX_MOBS; i ++) {
     // Look for type 0 (unallocated)
-    if (mob_data[i].type != 0) continue;
+    if (mob_data[i].type != ENTITY_NONE) continue;
 
     // Assign it the input parameters
     mob_data[i].type = type;
@@ -1589,11 +1589,11 @@ void hurtEntity (int entity_id, int attacker_id, uint8_t damage_type, uint8_t da
         PlayerData *player;
         if (getPlayerData(attacker_id, &player)) return;
         switch (mob->type) {
-          case 25: givePlayerItem(player, I_chicken, 1); break;
-          case 28: givePlayerItem(player, I_beef, 1 + (fast_rand() % 3)); break;
-          case 95: givePlayerItem(player, I_porkchop, 1 + (fast_rand() % 3)); break;
-          case 106: givePlayerItem(player, I_mutton, 1 + (fast_rand() & 1)); break;
-          case 145: givePlayerItem(player, I_rotten_flesh, (fast_rand() % 3)); break;
+          case ENTITY_CHICKEN: givePlayerItem(player, I_chicken, 1); break;
+          case ENTITY_COW: givePlayerItem(player, I_beef, 1 + (fast_rand() % 3)); break;
+          case ENTITY_PIG: givePlayerItem(player, I_porkchop, 1 + (fast_rand() % 3)); break;
+          case ENTITY_SHEEP: givePlayerItem(player, I_mutton, 1 + (fast_rand() & 1)); break;
+          case ENTITY_ZOMBIE: givePlayerItem(player, I_rotten_flesh, (fast_rand() % 3)); break;
           default: break;
         }
       }
@@ -1704,7 +1704,7 @@ void handleServerTick (int64_t time_since_last_tick) {
 
   // Tick mob behavior
   for (int i = 0; i < MAX_MOBS; i ++) {
-    if (mob_data[i].type == 0) continue;
+    if (mob_data[i].type == ENTITY_NONE) continue;
     int entity_id = -2 - i;
 
     // Handle deallocation on mob death
@@ -1713,7 +1713,7 @@ void handleServerTick (int64_t time_since_last_tick) {
         mob_data[i].y ++;
         continue;
       }
-      mob_data[i].type = 0;
+      mob_data[i].type = ENTITY_NONE;
       for (int j = 0; j < MAX_PLAYERS; j ++) {
         if (player_data[j].client_fd == -1) continue;
         // Spawn death smoke particles
@@ -1725,10 +1725,10 @@ void handleServerTick (int64_t time_since_last_tick) {
     }
 
     uint8_t passive = (
-      mob_data[i].type == 25 || // Chicken
-      mob_data[i].type == 28 || // Cow
-      mob_data[i].type == 95 || // Pig
-      mob_data[i].type == 106 // Sheep
+      mob_data[i].type == ENTITY_CHICKEN ||
+      mob_data[i].type == ENTITY_COW ||
+      mob_data[i].type == ENTITY_PIG ||
+      mob_data[i].type == ENTITY_SHEEP
     );
     // Mob "panic" timer, set to 3 after being hit
     // Currently has no effect on hostile mobs
@@ -1779,7 +1779,7 @@ void handleServerTick (int64_t time_since_last_tick) {
 
     // Despawn mobs past a certain distance from nearest player
     if (closest_dist > MOB_DESPAWN_DISTANCE) {
-      mob_data[i].type = 0;
+      mob_data[i].type = ENTITY_NONE;
       continue;
     }
 
@@ -1885,7 +1885,7 @@ void handleServerTick (int64_t time_since_last_tick) {
     uint8_t colliding = false;
     for (int j = 0; j < MAX_MOBS; j ++) {
       if (j == i) continue;
-      if (mob_data[j].type == 0) continue;
+      if (mob_data[j].type == ENTITY_NONE) continue;
       if (
         mob_data[j].x == new_x &&
         mob_data[j].z == new_z &&
@@ -1951,9 +1951,9 @@ ssize_t writeEntityData (int client_fd, EntityData *data) {
   writeVarInt(client_fd, data->type);
 
   switch (data->type) {
-    case 0: // Byte
+    case ENTITY_DATA_BYTE: // Byte
       return writeByte(client_fd, data->value.byte);
-    case 21: // Pose
+    case ENTITY_DATA_POSE: // Pose
       writeVarInt(client_fd, data->value.pose);
       return 0;
 
@@ -1966,10 +1966,10 @@ int sizeEntityData (EntityData *data) {
   int value_size;
 
   switch (data->type) {
-    case 0: // Byte
+    case ENTITY_DATA_BYTE: // Byte
       value_size = 1;
       break;
-    case 21: // Pose
+    case ENTITY_DATA_POSE: // Pose
       value_size = sizeVarInt(data->value.pose);
       break;
 

@@ -214,7 +214,7 @@ int sc_loginPlay (int client_fd) {
   writeByte(client_fd, false);
   // dimension id (from server-sent registries)
   // the server only sends "overworld"
-  writeVarInt(client_fd, 0);
+  writeVarInt(client_fd, DIMENSION_OVERWORLD);
   // dimension name
   writeVarInt(client_fd, 9);
   send_all(client_fd, dimension, 9);
@@ -223,7 +223,7 @@ int sc_loginPlay (int client_fd) {
   // gamemode
   writeByte(client_fd, GAMEMODE);
   // previous gamemode
-  writeByte(client_fd, 0xFF);
+  writeByte(client_fd, GAMEMODE_NONE);
   // is debug
   writeByte(client_fd, 0);
   // is flat
@@ -314,7 +314,7 @@ int sc_updateTime (int client_fd, uint64_t ticks) {
 int sc_startWaitingForChunks (int client_fd) {
   writeVarInt(client_fd, 6);
   writeByte(client_fd, SC_PLAY_PACKET_GAME_EVENT);
-  writeByte(client_fd, 13);
+  writeByte(client_fd, GAME_EVENT_STARTING_WAITING_CHUNKS);
   writeUint32(client_fd, 0);
   return 0;
 }
@@ -591,12 +591,12 @@ int cs_clickContainer (int client_fd) {
 
   uint8_t apply_changes = true;
   // prevent dropping items
-  if (mode == 4 && clicked_slot != -999) {
+  if (mode == INVENTORY_OP_Q && clicked_slot != -999) {
     // when using drop button, re-sync the respective slot
     uint8_t slot = clientSlotToServerSlot(window_id, clicked_slot);
     sc_setContainerSlot(client_fd, window_id, clicked_slot, player->inventory_count[slot], player->inventory_items[slot]);
     apply_changes = false;
-  } else if (mode == 0 && clicked_slot == -999) {
+  } else if (mode == INVENTORY_OP_CLICK && clicked_slot == -999) {
     // when clicking outside inventory, return the dropped item to the player
     if (button == 0) {
       givePlayerItem(player, player->flagval_16, player->flagval_8);
@@ -731,7 +731,7 @@ int cs_setPlayerPositionAndRotation (int client_fd, double *x, double *y, double
   *yaw = readFloat(client_fd);
   *pitch = readFloat(client_fd);
 
-  *on_ground = readByte(client_fd) & 0x01;
+  *on_ground = readByte(client_fd) & PLAYER_POSITION_ON_GROUND;
 
   return 0;
 }
@@ -743,7 +743,7 @@ int cs_setPlayerPosition (int client_fd, double *x, double *y, double *z, uint8_
   *y = readDouble(client_fd);
   *z = readDouble(client_fd);
 
-  *on_ground = readByte(client_fd) & 0x01;
+  *on_ground = readByte(client_fd) & PLAYER_POSITION_ON_GROUND;
 
   return 0;
 }
@@ -754,14 +754,14 @@ int cs_setPlayerRotation (int client_fd, float *yaw, float *pitch, uint8_t *on_g
   *yaw = readFloat(client_fd);
   *pitch = readFloat(client_fd);
 
-  *on_ground = readByte(client_fd) & 0x01;
+  *on_ground = readByte(client_fd) & PLAYER_POSITION_ON_GROUND;
 
   return 0;
 }
 
 int cs_setPlayerMovementFlags (int client_fd, uint8_t *on_ground) {
 
-  *on_ground = readByte(client_fd) & 0x01;
+  *on_ground = readByte(client_fd) & PLAYER_POSITION_ON_GROUND;
 
   PlayerData *player;
   if (!getPlayerData(client_fd, &player))
@@ -868,7 +868,7 @@ int sc_playerInfoUpdateAddPlayer (int client_fd, PlayerData player) {
   writeVarInt(client_fd, 21 + strlen(player.name)); // Packet length
   writeByte(client_fd, SC_PLAY_PACKET_PLAYER_INFO_UPDATE); // Packet ID
 
-  writeByte(client_fd, 0x01); // EnumSet: Add Player
+  writeByte(client_fd, PLAYER_INFO_UPDATE_ADD_PLAYER); // EnumSet: Add Player
   writeByte(client_fd, 1); // Player count (1 per packet)
 
   // Player UUID
@@ -1232,11 +1232,11 @@ int cs_interact (int client_fd) {
   int entity_id = readVarInt(client_fd);
   uint8_t type = readByte(client_fd);
 
-  if (type == 2) {
+  if (type == INTERACT_TYPE_INTERACT_AT) {
     // Ignore target coordinates
     recv_all(client_fd, recv_buffer, 12, false);
   }
-  if (type != 1) {
+  if (type != INTERACT_TYPE_ATTACK) {
     // Ignore hand
     recv_all(client_fd, recv_buffer, 1, false);
   }
@@ -1244,9 +1244,9 @@ int cs_interact (int client_fd) {
   // Ignore sneaking flag
   recv_all(client_fd, recv_buffer, 1, false);
 
-  if (type == 0) { // Interact
+  if (type == INTERACT_TYPE_INTERACT) {
     interactEntity(entity_id, client_fd);
-  } else if (type == 1) { // Attack
+  } else if (type == INTERACT_TYPE_ATTACK) {
     hurtEntity(entity_id, client_fd, D_generic, 1);
   }
 
@@ -1286,7 +1286,7 @@ int cs_playerInput (int client_fd) {
   if (getPlayerData(client_fd, &player)) return 1;
 
   // Set or clear sneaking flag
-  if (flags & 0x20) player->flags |= PLAYER_FLAG_SNEAKING;
+  if (flags & PLAYER_INPUT_SNEAK) player->flags |= PLAYER_FLAG_SNEAKING;
   else player->flags &= ~PLAYER_FLAG_SNEAKING;
 
   broadcastPlayerMetadata(player);
@@ -1305,8 +1305,8 @@ int cs_playerCommand (int client_fd) {
   if (getPlayerData(client_fd, &player)) return 1;
 
   // Handle sprinting
-  if (action == 1) player->flags |= PLAYER_FLAG_SPRINTING;
-  else if (action == 2) player->flags &= ~PLAYER_FLAG_SPRINTING;
+  if (action == PLAYER_COMMAND_START_SPRINT) player->flags |= PLAYER_FLAG_SPRINTING;
+  else if (action == PLAYER_COMMAND_STOP_SPRINT) player->flags &= ~PLAYER_FLAG_SPRINTING;
 
   broadcastPlayerMetadata(player);
 

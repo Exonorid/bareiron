@@ -29,7 +29,7 @@
 #define MOB_DESPAWN_DISTANCE 256
 
 // Server game mode: 0 - survival; 1 - creative; 2 - adventure; 3 - spectator
-#define GAMEMODE 0
+#define GAMEMODE GAMEMODE_SURVIVAL
 
 // Max render distance, determines how many chunks to send
 #define VIEW_DISTANCE 2
@@ -216,6 +216,16 @@ enum PlayerFlagBits {
 
 typedef uint8_t PlayerFlags;
 
+//TODO: type 0 belongs to acacia boat, so switch ENTITY_NONE to 0xFF
+enum EntityType {
+  ENTITY_CHICKEN = 25,
+  ENTITY_COW = 28,
+  ENTITY_PIG = 95,
+  ENTITY_SHEEP = 106,
+  ENTITY_ZOMBIE = 145,
+  ENTITY_NONE = 0
+};
+
 #pragma pack(push, 1)
 
 typedef struct {
@@ -265,6 +275,11 @@ typedef struct {
 
 #pragma pack(pop)
 
+enum EntityDataType {
+  ENTITY_DATA_BYTE = 0,
+  ENTITY_DATA_POSE = 21,
+};
+
 union EntityDataValue {
   uint8_t byte;
   int pose;
@@ -272,9 +287,7 @@ union EntityDataValue {
 
 typedef struct {
   uint8_t index;
-  // 0 - Byte
-  // 21 - Pose
-  int type;
+  uint8_t type;
   union EntityDataValue value;
 } EntityData;
 

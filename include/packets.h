@@ -45,6 +45,23 @@ enum CsPlayPacketType {
     CS_PLAY_PACKET_USE_ITEM = 0x40,
 };
 
+enum InteractType {
+    INTERACT_TYPE_INTERACT = 0,
+    INTERACT_TYPE_ATTACK = 1,
+    INTERACT_TYPE_INTERACT_AT = 2,
+};
+
+enum InventoryOpMode {
+    INVENTORY_OP_CLICK = 0,
+    INVENTORY_OP_SHIFT_CLICK = 1,
+    INVENTORY_OP_KEY = 2,
+    INVENTORY_OP_MIDDLE_CLICK = 3,
+    INVENTORY_OP_Q = 4,
+    INVENTORY_OP_DRAG = 5,
+    INVENTORY_OP_DOUBLE_CLICK = 6,
+};
+
+
 int cs_handshake (int client_fd);
 int cs_loginStart (int client_fd, uint8_t *uuid, char *name);
 int cs_clientInformation (int client_fd);
@@ -112,6 +129,77 @@ enum ScPlayPacketType {
     SC_PLAY_PACKET_ENTITY_EVENT = 0x1E,
     SC_PLAY_PACKET_REMOVE_ENTITY = 0x46,
     SC_PLAY_PACKET_PICKUP_ITEM = 0x75,
+};
+
+enum PlayerInfoUpdateFlagBits {
+    PLAYER_INFO_UPDATE_ADD_PLAYER = 0x01,
+};
+
+typedef uint8_t PlayerInfoUpdateFlags;
+
+enum PlayerInputFlagBits {
+    PLAYER_INPUT_FORWARD = 0x01,
+    PLAYER_INPUT_BACKWARD = 0x02,
+    PLAYER_INPUT_LEFT = 0x04,
+    PLAYER_INPUT_RIGHT = 0x08,
+    PLAYER_INPUT_JUMP = 0x10,
+    PLAYER_INPUT_SNEAK = 0x20,
+    PLAYER_INPUT_SPRINT = 0x40,
+};
+
+typedef uint8_t PlayerInputFlags;
+
+enum PlayerPositionFlagBits {
+    PLAYER_POSITION_ON_GROUND = 0x01,
+    PLAYER_POSITION_AGAINST_WALL = 0x02,
+};
+
+typedef uint8_t PlayerPositionFlagBits;
+
+enum ScPlayerAbilitiesFlagBits {
+    SC_PLAYER_ABILITY_INVULNERABLE = 0x01,
+    SC_PLAYER_ABILITY_FLYING = 0x02,
+    SC_PLAYER_ABILITY_ALLOW_FLYING = 0x04,
+    SC_PLAYER_ABILITY_CREATIVE_MODE = 0x08,
+};
+
+typedef uint8_t ScPlayerAbilitiesFlags;
+
+enum Gamemode {
+    GAMEMODE_SURVIVAL = 0,
+    GAMEMODE_CREATIVE = 1,
+    GAMEMODE_ADVENTURE = 2,
+    GAMEMODE_SPECTATOR = 3,
+    GAMEMODE_NONE = 0xFF,
+};
+
+enum PlayerAction {
+    PLAYER_ACTION_START_DIG = 0,
+    PLAYER_ACTION_CANCEL_DIG = 1,
+    PLAYER_ACTION_FINISH_DIG = 2,
+    PLAYER_ACTION_DROP_STACK = 3,
+    PLAYER_ACTION_DROP_ITEM = 4,
+    PLAYER_ACTION_SHOOT_ARROW = 5,
+    PLAYER_ACTION_FINISH_EAT = 5,
+    PLAYER_ACTION_SWAP_ITEM = 6,
+};
+
+enum PlayerCommand {
+    PLAYER_COMMAND_LEAVE_BED = 0,
+    PLAYER_COMMAND_START_SPRINT = 1,
+    PLAYER_COMMAND_STOP_SPRINT = 2,
+    PLAYER_COMMAND_START_HORSE_JUMP = 3,
+    PLAYER_COMMAND_STOP_HORSE_JUMP = 4,
+    PLAYER_COMMAND_OPEN_VEHICLE_INVENTORY = 5,
+    PLAYER_COMMAND_START_ELYTRA_FLY = 6,
+};
+
+enum DimensionType {
+    DIMENSION_OVERWORLD = 0,
+};
+
+enum GameEventType {
+    GAME_EVENT_STARTING_WAITING_CHUNKS = 13,
 };
 
 int sc_statusResponse (int client_fd);

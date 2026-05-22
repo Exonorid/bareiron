@@ -171,7 +171,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           memcpy(uuid, &r, 4);
           // Send allocated living mobs, use ID for second half of UUID
           for (int i = 0; i < MAX_MOBS; i ++) {
-            if (mob_data[i].type == 0) continue;
+            if (mob_data[i].type == ENTITY_NONE) continue;
             if ((mob_data[i].data & 31) == 0) continue;
             memcpy(uuid + 4, &i, 4);
             // For more info on the arguments here, see the spawnMob function
@@ -248,7 +248,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           // Handle fall damage
           if (on_ground) {
             int16_t damage = player->grounded_y - player->y - 3;
-            if (damage > 0 && (GAMEMODE == 0 || GAMEMODE == 2) && !swimming) {
+            if (damage > 0 && (GAMEMODE == GAMEMODE_SURVIVAL || GAMEMODE == GAMEMODE_ADVENTURE) && !swimming) {
               hurtEntity(client_fd, -1, D_fall, damage);
             }
             player->grounded_y = player->y;
@@ -402,12 +402,12 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
               // or hostiles underground and during the night
               if ((world_time < 13000 || world_time > 23460) && mob_y > 48) {
                 uint32_t mob_choice = (r >> 12) & 3;
-                if (mob_choice == 0) spawnMob(25, mob_x, mob_y, mob_z, 4); // Chicken
-                else if (mob_choice == 1) spawnMob(28, mob_x, mob_y, mob_z, 10); // Cow
-                else if (mob_choice == 2) spawnMob(95, mob_x, mob_y, mob_z, 10); // Pig
-                else if (mob_choice == 3) spawnMob(106, mob_x, mob_y, mob_z, 8); // Sheep
+                if (mob_choice == 0) spawnMob(ENTITY_CHICKEN, mob_x, mob_y, mob_z, 4);
+                else if (mob_choice == 1) spawnMob(ENTITY_COW, mob_x, mob_y, mob_z, 10);
+                else if (mob_choice == 2) spawnMob(ENTITY_PIG, mob_x, mob_y, mob_z, 10);
+                else if (mob_choice == 3) spawnMob(ENTITY_SHEEP, mob_x, mob_y, mob_z, 8);
               } else {
-                spawnMob(145, mob_x, mob_y, mob_z, 20); // Zombie
+                spawnMob(ENTITY_ZOMBIE, mob_x, mob_y, mob_z, 20); // Zombie
               }
             }
           }
