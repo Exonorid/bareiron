@@ -93,7 +93,7 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
           // Handle status ping
           // No need for a packet handler, just echo back the long verbatim
           writeByte(client_fd, 9);
-          writeByte(client_fd, 0x01);
+          writeByte(client_fd, SC_STATUS_PACKET_PONG);
           writeUint64(client_fd, readUint64(client_fd));
           // Close connection after this
           recv_count = 0;

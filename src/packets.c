@@ -35,7 +35,7 @@ int sc_statusResponse (int client_fd) {
   uint16_t string_len = sizeof(header) + sizeof(footer) + motd_len - 2;
 
   writeVarInt(client_fd, 1 + string_len + sizeVarInt(string_len));
-  writeByte(client_fd, 0x00);
+  writeByte(client_fd, SC_STATUS_PACKET_RESPONSE);
 
   writeVarInt(client_fd, string_len);
   send_all(client_fd, header, sizeof(header) - 1);
@@ -87,7 +87,7 @@ int sc_loginSuccess (int client_fd, uint8_t *uuid, char *name) {
 
   uint8_t name_length = strlen(name);
   writeVarInt(client_fd, 1 + 16 + sizeVarInt(name_length) + name_length + 1);
-  writeVarInt(client_fd, 0x02);
+  writeVarInt(client_fd, SC_LOGIN_PACKET_SUCCESS);
   send_all(client_fd, uuid, 16);
   writeVarInt(client_fd, name_length);
   send_all(client_fd, name, name_length);
@@ -142,8 +142,8 @@ int sc_knownPacks (int client_fd) {
     0x6f, 0x72, 0x65, 0x06, 0x31, 0x2e, 0x32, 0x31,
     0x2e, 0x38
   };
-  writeVarInt(client_fd, 24);
-  send_all(client_fd, &known_packs, 24);
+  writeVarInt(client_fd, sizeof(known_packs));
+  send_all(client_fd, &known_packs, sizeof(known_packs));
   return 0;
 }
 
@@ -168,7 +168,7 @@ int sc_sendPluginMessage (int client_fd, const char *channel, const uint8_t *dat
   int channel_len = (int)strlen(channel);
 
   writeVarInt(client_fd, 1 + sizeVarInt(channel_len) + channel_len + sizeVarInt(data_len) + data_len);
-  writeByte(client_fd, 0x01);
+  writeByte(client_fd, SC_CONFIG_PACKET_PLUGIN_MESSAGE);
 
   writeVarInt(client_fd, channel_len);
   send_all(client_fd, channel, channel_len);
@@ -182,7 +182,7 @@ int sc_sendPluginMessage (int client_fd, const char *channel, const uint8_t *dat
 // S->C Finish Configuration
 int sc_finishConfiguration (int client_fd) {
   writeVarInt(client_fd, 1);
-  writeVarInt(client_fd, 0x03);
+  writeVarInt(client_fd, SC_CONFIG_PACKET_FINISH);
   return 0;
 }
 
@@ -190,7 +190,7 @@ int sc_finishConfiguration (int client_fd) {
 int sc_loginPlay (int client_fd) {
 
   writeVarInt(client_fd, 47 + sizeVarInt(MAX_PLAYERS) + sizeVarInt(VIEW_DISTANCE) * 2);
-  writeByte(client_fd, 0x2B);
+  writeByte(client_fd, SC_PLAY_PACKET_LOGIN);
   // entity id
   writeUint32(client_fd, client_fd);
   // hardcore
@@ -245,7 +245,7 @@ int sc_loginPlay (int client_fd) {
 int sc_synchronizePlayerPosition (int client_fd, double x, double y, double z, float yaw, float pitch) {
 
   writeVarInt(client_fd, 61 + sizeVarInt(-1));
-  writeByte(client_fd, 0x41);
+  writeByte(client_fd, SC_PLAY_PACKET_SYNC_PLAYER_POS);
 
   // Teleport ID
   writeVarInt(client_fd, -1);
@@ -274,8 +274,8 @@ int sc_synchronizePlayerPosition (int client_fd, double x, double y, double z, f
 // S->C Set Default Spawn Position
 int sc_setDefaultSpawnPosition (int client_fd, int64_t x, int64_t y, int64_t z) {
 
-  writeVarInt(client_fd, sizeVarInt(0x5A) + 12);
-  writeVarInt(client_fd, 0x5A);
+  writeVarInt(client_fd, sizeVarInt(SC_PLAY_PACKET_SET_DEFAULT_SPAWN_POS) + 12);
+  writeVarInt(client_fd, SC_PLAY_PACKET_SET_DEFAULT_SPAWN_POS);
 
   writeUint64(client_fd, ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF));
   writeFloat(client_fd, 0);
@@ -287,7 +287,7 @@ int sc_setDefaultSpawnPosition (int client_fd, int64_t x, int64_t y, int64_t z) 
 int sc_playerAbilities (int client_fd, uint8_t flags) {
 
   writeVarInt(client_fd, 10);
-  writeByte(client_fd, 0x39);
+  writeByte(client_fd, SC_PLAY_PACKET_PLAYER_ABILITIES);
 
   writeByte(client_fd, flags);
   writeFloat(client_fd, 0.05f);
@@ -300,7 +300,7 @@ int sc_playerAbilities (int client_fd, uint8_t flags) {
 int sc_updateTime (int client_fd, uint64_t ticks) {
 
   writeVarInt(client_fd, 18);
-  writeVarInt(client_fd, 0x6A);
+  writeVarInt(client_fd, SC_PLAY_PACKET_UPDATE_TIME);
 
   uint64_t world_age = get_program_time() / 50000;
   writeUint64(client_fd, world_age);
@@ -313,7 +313,7 @@ int sc_updateTime (int client_fd, uint64_t ticks) {
 // S->C Game Event 13 (Start waiting for level chunks)
 int sc_startWaitingForChunks (int client_fd) {
   writeVarInt(client_fd, 6);
-  writeByte(client_fd, 0x22);
+  writeByte(client_fd, SC_PLAY_PACKET_GAME_EVENT);
   writeByte(client_fd, 13);
   writeUint32(client_fd, 0);
   return 0;
@@ -322,7 +322,7 @@ int sc_startWaitingForChunks (int client_fd) {
 // S->C Set Center Chunk
 int sc_setCenterChunk (int client_fd, int x, int y) {
   writeVarInt(client_fd, 1 + sizeVarInt(x) + sizeVarInt(y));
-  writeByte(client_fd, 0x57);
+  writeByte(client_fd, SC_PLAY_PACKET_SET_CENTER_CHUNK);
   writeVarInt(client_fd, x);
   writeVarInt(client_fd, y);
   return 0;
@@ -335,7 +335,7 @@ int sc_chunkDataAndUpdateLight (int client_fd, int _x, int _z) {
   const int light_data_size = 14 + (sizeVarInt(2048) + 2048) * 26;
 
   writeVarInt(client_fd, 11 + sizeVarInt(chunk_data_size) + chunk_data_size + light_data_size);
-  writeByte(client_fd, 0x27);
+  writeByte(client_fd, SC_PLAY_PACKET_CHUNK_DATA_AND_UPDATE_LIGHT);
 
   writeUint32(client_fd, _x);
   writeUint32(client_fd, _z);
@@ -433,7 +433,7 @@ int sc_chunkDataAndUpdateLight (int client_fd, int _x, int _z) {
 int sc_keepAlive (int client_fd) {
 
   writeVarInt(client_fd, 9);
-  writeByte(client_fd, 0x26);
+  writeByte(client_fd, SC_PLAY_PACKET_HEARTBEAT);
 
   writeUint64(client_fd, 0);
 
@@ -450,7 +450,7 @@ int sc_setContainerSlot (int client_fd, int window_id, uint16_t slot, uint8_t co
     sizeVarInt(count) +
     (count > 0 ? sizeVarInt(item) + 2 : 0)
   );
-  writeByte(client_fd, 0x14);
+  writeByte(client_fd, SC_PLAY_PACKET_SET_CONTAINER_SLOT);
 
   writeVarInt(client_fd, window_id);
   writeVarInt(client_fd, 0);
@@ -470,7 +470,7 @@ int sc_setContainerSlot (int client_fd, int window_id, uint16_t slot, uint8_t co
 // S->C Block Update
 int sc_blockUpdate (int client_fd, int64_t x, int64_t y, int64_t z, uint8_t block) {
   writeVarInt(client_fd, 9 + sizeVarInt(block_palette[block]));
-  writeByte(client_fd, 0x08);
+  writeByte(client_fd, SC_PLAY_PACKET_BLOCK_UPDATE);
   writeUint64(client_fd, ((x & 0x3FFFFFF) << 38) | ((z & 0x3FFFFFF) << 12) | (y & 0xFFF));
   writeVarInt(client_fd, block_palette[block]);
   return 0;
@@ -479,7 +479,7 @@ int sc_blockUpdate (int client_fd, int64_t x, int64_t y, int64_t z, uint8_t bloc
 // S->C Acknowledge Block Change
 int sc_acknowledgeBlockChange (int client_fd, int sequence) {
   writeVarInt(client_fd, 1 + sizeVarInt(sequence));
-  writeByte(client_fd, 0x04);
+  writeByte(client_fd, SC_PLAY_PACKET_ACK_BLOCK_CHANGE);
   writeVarInt(client_fd, sequence);
   return 0;
 }
@@ -512,7 +512,7 @@ int cs_playerAction (int client_fd) {
 int sc_openScreen (int client_fd, uint8_t window, const char *title, uint16_t length) {
 
   writeVarInt(client_fd, 1 + 2 * sizeVarInt(window) + 1 + 2 + length);
-  writeByte(client_fd, 0x34);
+  writeByte(client_fd, SC_PLAY_PACKET_OPEN_SCREEN);
 
   writeVarInt(client_fd, window);
   writeVarInt(client_fd, window);
@@ -707,7 +707,7 @@ int cs_clickContainer (int client_fd) {
 int sc_setCursorItem (int client_fd, uint16_t item, uint8_t count) {
 
   writeVarInt(client_fd, 1 + sizeVarInt(count) + (count != 0 ? sizeVarInt(item) + 2 : 0));
-  writeByte(client_fd, 0x59);
+  writeByte(client_fd, SC_PLAY_PACKET_SET_CURSOR_ITEM);
 
   writeVarInt(client_fd, count);
   if (count == 0) return 0;
@@ -824,8 +824,8 @@ int cs_setHeldItem (int client_fd) {
 // S->C Set Held Item (clientbound)
 int sc_setHeldItem (int client_fd, uint8_t slot) {
 
-  writeVarInt(client_fd, sizeVarInt(0x62) + 1);
-  writeVarInt(client_fd, 0x62);
+  writeVarInt(client_fd, sizeVarInt(SC_PLAY_PACKET_SET_HELD_ITEM) + 1);
+  writeVarInt(client_fd, SC_PLAY_PACKET_SET_HELD_ITEM);
 
   writeByte(client_fd, slot);
 
@@ -866,7 +866,7 @@ int cs_closeContainer (int client_fd) {
 int sc_playerInfoUpdateAddPlayer (int client_fd, PlayerData player) {
 
   writeVarInt(client_fd, 21 + strlen(player.name)); // Packet length
-  writeByte(client_fd, 0x3F); // Packet ID
+  writeByte(client_fd, SC_PLAY_PACKET_PLAYER_INFO_UPDATE); // Packet ID
 
   writeByte(client_fd, 0x01); // EnumSet: Add Player
   writeByte(client_fd, 1); // Player count (1 per packet)
@@ -891,7 +891,7 @@ int sc_spawnEntity (
 ) {
 
   writeVarInt(client_fd, 51 + sizeVarInt(id) + sizeVarInt(type));
-  writeByte(client_fd, 0x01);
+  writeByte(client_fd, SC_PLAY_PACKET_SPAWN_ENTITY);
 
   writeVarInt(client_fd, id); // Entity ID
   send_all(client_fd, uuid, 16); // Entity UUID
@@ -924,7 +924,7 @@ int sc_setEntityMetadata (int client_fd, int id, EntityData *metadata, size_t le
   if (entity_metadata_size == -1) return 1;
 
   writeVarInt(client_fd, 2 + sizeVarInt(id) + entity_metadata_size);
-  writeByte(client_fd, 0x5C);
+  writeByte(client_fd, SC_PLAY_PACKET_SET_ENTITY_METADATA);
 
   writeVarInt(client_fd, id); // Entity ID
 
@@ -953,7 +953,7 @@ int sc_spawnEntityPlayer (int client_fd, PlayerData player) {
 // S->C Entity Animation
 int sc_entityAnimation (int client_fd, int id, uint8_t animation) {
   writeVarInt(client_fd, 2 + sizeVarInt(id));
-  writeByte(client_fd, 0x02);
+  writeByte(client_fd, SC_PLAY_PACKET_ENTITY_ANIMATION);
 
   writeVarInt(client_fd, id); // Entity ID
   writeByte(client_fd, animation); // Animation
@@ -970,7 +970,7 @@ int sc_teleportEntity (
 
   // Packet length and ID
   writeVarInt(client_fd, 58 + sizeVarInt(id));
-  writeByte(client_fd, 0x1F);
+  writeByte(client_fd, SC_PLAY_PACKET_TELEPORT_ENTITY);
 
   // Entity ID
   writeVarInt(client_fd, id);
@@ -996,7 +996,7 @@ int sc_setHeadRotation (int client_fd, int id, uint8_t yaw) {
 
   // Packet length and ID
   writeByte(client_fd, 2 + sizeVarInt(id));
-  writeByte(client_fd, 0x4C);
+  writeByte(client_fd, SC_PLAY_PACKET_SET_HEAD_ROT);
   // Entity ID
   writeVarInt(client_fd, id);
   // Head yaw
@@ -1010,7 +1010,7 @@ int sc_updateEntityRotation (int client_fd, int id, uint8_t yaw, uint8_t pitch) 
 
   // Packet length and ID
   writeByte(client_fd, 4 + sizeVarInt(id));
-  writeByte(client_fd, 0x31);
+  writeByte(client_fd, SC_PLAY_PACKET_UPDATE_ENTITY_ROT);
   // Entity ID
   writeVarInt(client_fd, id);
   // Angles
@@ -1026,7 +1026,7 @@ int sc_updateEntityRotation (int client_fd, int id, uint8_t yaw, uint8_t pitch) 
 int sc_damageEvent (int client_fd, int entity_id, int type) {
 
   writeVarInt(client_fd, 4 + sizeVarInt(entity_id) + sizeVarInt(type));
-  writeByte(client_fd, 0x19);
+  writeByte(client_fd, SC_PLAY_PACKET_DAMAGE_EVENT);
 
   writeVarInt(client_fd, entity_id);
   writeVarInt(client_fd, type);
@@ -1041,7 +1041,7 @@ int sc_damageEvent (int client_fd, int entity_id, int type) {
 int sc_setHealth (int client_fd, uint8_t health, uint8_t food, uint16_t saturation) {
 
   writeVarInt(client_fd, 9 + sizeVarInt(food));
-  writeByte(client_fd, 0x61);
+  writeByte(client_fd, SC_PLAY_PACKET_SET_HEALTH);
 
   writeFloat(client_fd, (float)health);
   writeVarInt(client_fd, food);
@@ -1054,7 +1054,7 @@ int sc_setHealth (int client_fd, uint8_t health, uint8_t food, uint16_t saturati
 int sc_respawn (int client_fd) {
 
   writeVarInt(client_fd, 28);
-  writeByte(client_fd, 0x4B);
+  writeByte(client_fd, SC_PLAY_PACKET_RESPAWN);
 
   // dimension id (from server-sent registries)
   writeVarInt(client_fd, 0);
@@ -1105,7 +1105,7 @@ int cs_clientStatus (int client_fd) {
 int sc_systemChat (int client_fd, char* message, uint16_t len) {
 
   writeVarInt(client_fd, 5 + len);
-  writeByte(client_fd, 0x72);
+  writeByte(client_fd, SC_PLAY_PACKET_SYSTEM_CHAT);
 
   // String NBT tag
   writeByte(client_fd, 8);
@@ -1257,7 +1257,7 @@ int cs_interact (int client_fd) {
 int sc_entityEvent (int client_fd, int entity_id, uint8_t status) {
 
   writeVarInt(client_fd, 6);
-  writeByte(client_fd, 0x1E);
+  writeByte(client_fd, SC_PLAY_PACKET_ENTITY_EVENT);
 
   writeUint32(client_fd, entity_id);
   writeByte(client_fd, status);
@@ -1269,7 +1269,7 @@ int sc_entityEvent (int client_fd, int entity_id, uint8_t status) {
 int sc_removeEntity (int client_fd, int entity_id) {
 
   writeVarInt(client_fd, 2 + sizeVarInt(entity_id));
-  writeByte(client_fd, 0x46);
+  writeByte(client_fd, SC_PLAY_PACKET_REMOVE_ENTITY);
 
   writeByte(client_fd, 1);
   writeVarInt(client_fd, entity_id);
@@ -1317,7 +1317,7 @@ int cs_playerCommand (int client_fd) {
 int sc_pickupItem (int client_fd, int collected, int collector, uint8_t count) {
 
   writeVarInt(client_fd, 1 + sizeVarInt(collected) + sizeVarInt(collector) + sizeVarInt(count));
-  writeByte(client_fd, 0x75);
+  writeByte(client_fd, SC_PLAY_PACKET_PICKUP_ITEM);
 
   writeVarInt(client_fd, collected);
   writeVarInt(client_fd, collector);
